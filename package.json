@@ -22,7 +22,6 @@
   "author": "",
   "license": "UNLICENSED",
   "dependencies": {
-    "firebase": "^12.12.1",
     "html2canvas": "^1.4.1"
   },
   "devDependencies": {
