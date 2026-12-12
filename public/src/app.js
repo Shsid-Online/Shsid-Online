@@ -67,6 +67,7 @@ let postsSnapshot = "";
 let postsLoadPromise = null;
 let postsLoadObserver = null;
 let postsLoadFailed = false;
+let postsLoadError = '';
 let postsRequestGeneration = 0;
 let postsLoading = false;
 let postsError = '';
@@ -588,6 +589,7 @@ async function fetchPosts({ hydrateSession = false } = {}) {
   const generation = ++postsRequestGeneration;
   removedPostIds.clear();
   postsLoadFailed = false;
+  postsLoadError = '';
   const result = await apiRequest(`/posts?limit=10&offset=0${hydrateSession ? '&includeViewer=1' : ''}`, { auth: false, optionalAuth: true, timeoutMs: 30000 });
   if (generation !== postsRequestGeneration || token !== state.token) return;
   if (hydrateSession) {
@@ -621,8 +623,9 @@ async function fetchRemainingPosts() {
     if (generation !== postsRequestGeneration || snapshot !== postsSnapshot) return;
     const olderPosts = Array.isArray(result.posts) ? result.posts.map(normalizePost) : [];
     const nextOffset = Number(result.pagination?.nextOffset);
-    postsNextOffset = olderPosts.length && Number.isFinite(nextOffset) && nextOffset > offset ? nextOffset : null;
+    postsNextOffset = Number.isFinite(nextOffset) && nextOffset > offset ? nextOffset : null;
     postsLoadFailed = false;
+    postsLoadError = '';
     state.posts = [...new Map([...olderPosts, ...state.posts].filter((post) => !removedPostIds.has(post.id)).map((post) => [post.id, post])).values()].sort((a, b) => {
       if (a.sticky !== b.sticky) return Number(b.sticky) - Number(a.sticky);
       return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
@@ -631,8 +634,9 @@ async function fetchRemainingPosts() {
   } catch (error) {
     if (generation !== postsRequestGeneration || snapshot !== postsSnapshot) return;
     postsLoadFailed = true;
+    postsLoadError = error.message || 'Older posts could not load. Please try again.';
     console.warn("Older posts could not finish loading", error);
-    toast("Some older posts could not load. Refresh to try again.");
+    render();
   }
 }
 
@@ -2101,6 +2105,7 @@ function render() {
       </main>
       ${postsNextOffset !== null ? `
         <div class="posts-load-more" id="posts-load-sentinel">
+          ${postsLoadError ? `<p role="status">${escapeHtml(postsLoadError)}</p>` : ''}
           <button class="board-button" type="button" data-action="load-more-posts">${postsLoadFailed ? "Retry loading older posts" : "Load older posts"}</button>
         </div>
       ` : ""}

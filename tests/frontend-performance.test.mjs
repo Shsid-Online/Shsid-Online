@@ -55,6 +55,27 @@ test('fallback scroll bursts perform one pagination check per frame', () => {
   u.run('schedulePostsScrollCheck();');u.flush();assert.equal(u.run('checks'),2);
 });
 
+test('an empty filtered page still advances to older posts', async () => {
+  const u = ui();
+  u.run('postsNextOffset = 10; postsSnapshot = "snapshot";');
+  u.context.pageResponse = { posts: [], pagination: { nextOffset: 20 } };
+  u.run('apiRequest = async () => pageResponse;');
+  await u.run('fetchRemainingPosts()');
+  assert.equal(u.run('postsNextOffset'), 20);
+  u.context.pageResponse = { posts: [], pagination: { nextOffset: null } };
+  await u.run('fetchRemainingPosts()');
+  assert.equal(u.run('postsNextOffset'), null);
+});
+
+test('pagination preserves the actual verification error and retry cursor', async () => {
+  const u = ui();
+  u.run('postsNextOffset = 10; postsSnapshot = "snapshot"; apiRequest = async () => { throw new Error("Browser verification is needed"); };');
+  await u.run('fetchRemainingPosts()');
+  assert.equal(u.run('postsLoadError'), 'Browser verification is needed');
+  assert.equal(u.run('postsNextOffset'), 10);
+  assert.equal(u.run('postsLoadFailed'), true);
+});
+
 test('edge challenges give recovery instructions without retrying writes or losing drafts', async () => {
   const u = ui(); let calls = 0;
   u.context.fetch = async () => { calls++; return new Response('<html>challenge</html>', {
