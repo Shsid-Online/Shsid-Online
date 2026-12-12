@@ -9,7 +9,8 @@ const BOARDS = [
   { category: "academic", slug: "/study/", name: "/study/", blurb: "" },
   { category: "lifestyle", slug: "/teacher/", name: "/teacher/", blurb: "" },
   { category: "gaming", slug: "/club/", name: "/club/", blurb: "" },
-  { category: "shitpost", slug: "/random/", name: "/random/", blurb: "" }
+  { category: "shitpost", slug: "/random/", name: "/random/", blurb: "" },
+  { category: "spam", slug: "/spam/", name: "/spam/", blurb: "" }
 ];
 
 const initialState = {

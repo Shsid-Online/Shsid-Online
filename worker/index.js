@@ -2203,7 +2203,8 @@ const BOARD_SLUGS = {
   academic: "/study/",
   lifestyle: "/teacher/",
   gaming: "/club/",
-  shitpost: "/random/"
+  shitpost: "/random/",
+  spam: "/spam/"
 };
 
 function boardSlugForCategory(category) {
