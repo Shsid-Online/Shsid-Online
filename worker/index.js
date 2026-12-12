@@ -1321,16 +1321,25 @@ async function handleApi(request, env, url, route, origin, verifiedVisitor) {
     if (method === "PATCH" && (!authUser || authUser.role !== "admin")) return json({ error: "Admin access required" }, 403);
     if (method === "DELETE" && !authUser && !ownerDigest) return json({ error: "Authentication required" }, 401);
     const row = await env.DB.prepare("select * from posts where id=?").bind(postMatch[1]).first();
-    if (!row) return json({ error: "Not found" }, 404);
+    if (!row || row.deleted_at) return json({ error: "Not found" }, 404);
     if (method === "DELETE") {
       if (!canDeleteDbItem(authUser, row, ownerDigest)) return json({ error: "Not allowed to delete this post" }, 403);
       await env.DB.prepare("update posts set deleted_at=? where id=?").bind(now(), row.id).run();
       await audit(env, authUser?.id || row.author_id, "post_deleted", { postId: row.id }, request);
       return json({ ok: true }, 200);
     }
-    await env.DB.prepare("update posts set sticky=? where id=?").bind(body.sticky ? 1 : 0, row.id).run();
-    row.sticky = body.sticky ? 1 : 0;
-    await audit(env, authUser.id, "post_sticky_updated", { postId: row.id, sticky: Boolean(row.sticky) }, request);
+    if (body.category !== undefined && (typeof body.category !== 'string' || !Object.hasOwn(BOARD_SLUGS, body.category))) return json({ error: "Invalid destination board" }, 400);
+    if (body.category !== undefined) {
+      const previousCategory = row.category;
+      await env.DB.prepare("update posts set category=? where id=?").bind(body.category, row.id).run();
+      row.category = body.category;
+      await audit(env, authUser.id, "post_moved", { postId: row.id, from: previousCategory, to: row.category }, request);
+    }
+    if (body.sticky !== undefined) {
+      await env.DB.prepare("update posts set sticky=? where id=?").bind(body.sticky ? 1 : 0, row.id).run();
+      row.sticky = body.sticky ? 1 : 0;
+      await audit(env, authUser.id, "post_sticky_updated", { postId: row.id, sticky: Boolean(row.sticky) }, request);
+    }
     return json({ post: await boardPostView(env, row, authUser, ownerDigest) }, 200);
   }
 

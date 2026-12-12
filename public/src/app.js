@@ -1561,6 +1561,25 @@ async function submitReply(postId) {
   }
 }
 
+const movingPostIds = new Set();
+async function movePost(postId) {
+  if (currentUser()?.role !== 'admin' || movingPostIds.has(postId)) return;
+  const post = state.posts.find(item => item.id === postId);
+  const category = document.getElementById(`move-board-${postId}`)?.value;
+  if (!post || !boardByCategory.has(category)) return;
+  if (post.category === category) return toast('This post is already on that board');
+  if (!window.confirm(`Move this post to ${boardByCategory.get(category).slug}?`)) return;
+  movingPostIds.add(postId);
+  try {
+    const result = await apiRequest(`/posts/${encodeURIComponent(postId)}`, { method: 'PATCH', body: { category } });
+    mergePost(result.post);
+    saveState();
+    render();
+    toast(`Post moved to ${boardByCategory.get(category).slug}`);
+  } catch (error) { toast(error.message || 'Could not move post'); }
+  finally { movingPostIds.delete(postId); }
+}
+
 async function deletePost(postId) {
   const user = currentUser();
   const post = state.posts.find((item) => item.id === postId);
@@ -1702,6 +1721,7 @@ function renderThreadCard(post, index, options = {}) {
           <span class="thread-separator">/</span>
           <span class="thread-id">No.${displayNumber}</span>
           ${post.hidden && adminMode ? `<strong>Hidden from readers</strong>` : ""}
+          ${!options.captureMode && adminMode ? `<select id="move-board-${escapeHtml(post.id)}" aria-label="Destination board for post ${displayNumber}">${BOARDS.map(item => `<option value="${escapeHtml(item.category)}"${item.category === post.category ? ' selected' : ''}>${escapeHtml(item.slug)}</option>`).join('')}</select><button class="inline-admin-link" data-action="move-post" data-id="${escapeHtml(post.id)}">Move</button>` : ""}
           ${!options.captureMode && (adminMode || moderatorMode) ? `<button class="inline-admin-link" data-action="${post.hidden ? 'restore-post' : 'hide-post'}" data-id="${escapeHtml(post.id)}">${post.hidden ? 'Restore to readers' : 'Hide from readers'}</button>` : ""}
           ${canDeletePost ? `<button class="inline-admin-link" data-action="delete-post" data-id="${escapeHtml(post.id)}">Delete</button>` : ""}
         </div>
@@ -2542,6 +2562,10 @@ function bindEvents() {
       }
       if (action === "delete-post") {
         await deletePost(id);
+        return;
+      }
+      if (action === 'move-post') {
+        await movePost(id);
         return;
       }
       if (action === 'hide-post' || action === 'restore-post') {

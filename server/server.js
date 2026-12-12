@@ -2211,7 +2211,7 @@ async function handleApi(req, res, url) {
     const ownerDigest = boardOwnerDigest(req);
     if (method === "DELETE" && !user && !ownerDigest) return sendJson(res, 401, { error: "Authentication required" }, req);
     if (method !== "DELETE" && !user) return;
-    const post = store.data.posts.find((item) => item.id === postIdOnlyMatch[1]);
+    const post = store.data.posts.find((item) => item.id === postIdOnlyMatch[1] && !item.deletedAt);
     if (!post) return notFound(res);
     if (method === "DELETE") {
       if (!canDeleteBoardItem(user, post, ownerDigest)) return sendJson(res, 403, { error: "Not allowed to delete this post" }, req);
@@ -2219,6 +2219,12 @@ async function handleApi(req, res, url) {
       store.audit(user?.id || post.authorId, "post_deleted", { postId: post.id });
       store.save();
       return sendJson(res, 200, { ok: true });
+    }
+    if (body.category !== undefined && (typeof body.category !== 'string' || !Object.hasOwn(BOARD_SLUGS, body.category))) return sendJson(res, 400, { error: "Invalid destination board" }, req);
+    if (body.category !== undefined) {
+      const previousCategory = post.category;
+      post.category = body.category;
+      store.audit(user.id, "post_moved", { postId: post.id, from: previousCategory, to: post.category });
     }
     if (body.sticky !== undefined) post.sticky = Boolean(body.sticky);
     store.audit(user.id, "post_updated", { postId: post.id, sticky: post.sticky });

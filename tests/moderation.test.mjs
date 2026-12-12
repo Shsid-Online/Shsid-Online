@@ -49,6 +49,30 @@ async function setup() {
   return { sql, env, kv, request, queries };
 }
 
+test('only admins can move posts between valid boards without changing replies, pins or visibility', async () => {
+  const { request, sql } = await setup();
+  sql.prepare("UPDATE posts SET sticky=1, category='school' WHERE id='post'").run();
+  for (const role of ['', 'student', 'mod']) {
+    assert.equal((await request('/posts/post', role, 'PATCH', { category: 'spam' })).status, 403);
+  }
+  for (const category of ['all', '__proto__', 'unknown', null, ['spam']]) {
+    assert.equal((await request('/posts/post', 'admin', 'PATCH', { category, sticky: false })).status, 400);
+  }
+  await request('/posts/post/hide', 'admin', 'POST');
+  for (const category of ['spam', 'academic', 'lifestyle', 'gaming', 'shitpost', 'school']) {
+    const response = await request('/posts/post', 'admin', 'PATCH', { category });
+    assert.equal(response.status, 200);
+    const { post } = await response.json();
+    assert.equal(post.category, category);
+    assert.equal(post.sticky, true);
+    assert.equal(post.hidden, true);
+    assert.equal(post.comments.length, 1);
+  }
+  assert.equal((await request('/posts/missing', 'admin', 'PATCH', { category: 'spam' })).status, 404);
+  await request('/posts/post', 'admin', 'DELETE');
+  assert.equal((await request('/posts/post', 'admin', 'PATCH', { category: 'spam' })).status, 404);
+});
+
 test('moderator can hide but cannot restore or delete; admin retains and restores the entire post', async () => {
   const { request, sql } = await setup();
   assert.equal((await request('/posts/post/hide', 'student', 'POST')).status, 403);
