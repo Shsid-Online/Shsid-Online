@@ -1,0 +1,4 @@
+Contact: mailto:ycis257699@hotmail.com
+Expires: 2027-12-01T00:00:00Z
+Preferred-Languages: en, zh
+Canonical: https://www.shsid.online/.well-known/security.txt
