@@ -161,6 +161,10 @@ const PUBLIC_BOARD_USER_EMAIL = "board-guest@system.local";
 
 export default {
   async fetch(request, env) {
+    if (env.BOARD_CLOSED === "true") {
+      return Response.json({ error: "The board is temporarily closed while negotiations with the school are underway." },
+        { status: 503, headers: { "Cache-Control": "no-store" } });
+    }
     const url = new URL(request.url);
     const path = url.pathname;
     const route = path.startsWith("/api/") ? path.slice(4) : path;
@@ -200,6 +204,7 @@ export default {
   },
 
   async scheduled(controller, env, ctx) {
+    if (env.BOARD_CLOSED === "true") return;
     const time = controller?.scheduledTime || Date.now();
     ctx.waitUntil(provisionModerator(env).catch(() => console.error('Moderator setup deferred; account not changed.')));
     ctx.waitUntil(runAdminAccountMigration(env).catch(() => console.error('Admin account migration deferred; retrying on the next scheduled tick.')));
