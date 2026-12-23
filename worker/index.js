@@ -162,7 +162,7 @@ const PUBLIC_BOARD_USER_EMAIL = "board-guest@system.local";
 export default {
   async fetch(request, env) {
     if (env.BOARD_CLOSED === "true") {
-      return Response.json({ error: "The board is temporarily closed while negotiations with the school are underway." },
+      return Response.json({ error: "We are currently being sanctioned. There is no set reopening date." },
         { status: 503, headers: { "Cache-Control": "no-store" } });
     }
     const url = new URL(request.url);
